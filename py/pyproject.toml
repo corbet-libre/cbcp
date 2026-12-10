@@ -15,9 +15,9 @@ classifiers = ["Programming Language :: Python :: 3", "Operating System :: OS In
 
 
 [project.urls]
-Homepage = "https://github.com/corbet-foss/cbcp#readme"
-Repository = "https://github.com/corbet-foss/cbcp"
-Issues = "https://github.com/corbet-foss/cbcp/issues"
+Homepage = "https://git.corbet.ch/corbet-libre/cbcp"
+Repository = "https://git.corbet.ch/corbet-libre/cbcp"
+Issues = "https://git.corbet.ch/corbet-libre/cbcp/issues"
 
 [project.scripts]
 cbcp = "cbcp.__main__:main"

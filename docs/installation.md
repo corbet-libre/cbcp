@@ -18,6 +18,6 @@ TypeScript loader. The JSR package publishes the `.ts` sources, which Deno
 imports directly. Python 3.10+. Typst consumers vendor `typst/cbcp.typ`
 alongside its notice, following the family snapshot practice.
 
-Every release publishes the same version to crates.io, npm, JSR and PyPI. The
-Typst package is not on Typst Universe; each release run retains a checked
-`@local` archive (`cbcp-X.Y.Z-typst.tar.gz`) as a workflow artifact.
+Releases are uploaded to crates.io, npm and PyPI by the release route; JSR can trail
+them. The Typst package is not on Typst Universe; the `typst-package` check builds its
+`@local` archive (`cbcp-X.Y.Z-typst.tar.gz`), which is not a release file.
