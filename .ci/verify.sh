@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 exec 2>&1
+test -f Cargo.lock || { echo 'Cargo.lock must be present (committed snapshot)' >&2; exit 2; }
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-2}"
 export CARGO_TERM_COLOR="${CARGO_TERM_COLOR:-always}"
 export RUST_TEST_THREADS="${RUST_TEST_THREADS:-2}"

@@ -100,12 +100,16 @@ def artifact_directory():
 
 def preserve(path, data):
     """Install immutable evidence without replacing a different existing artifact."""
+    # Jobs of one repository run at the same time and share this directory: a file appears whole or not at all.
+    staged = path.with_name(f".{path.name}.{os.getpid()}.tmp")
+    staged.write_bytes(data)
     try:
-        with path.open("xb") as stream:
-            stream.write(data)
+        os.link(staged, path)
     except FileExistsError:
         if path.read_bytes() != data:
             raise ValueError(f"Existing release artifact differs: {path.name}") from None
+    finally:
+        staged.unlink()
 
 
 def export(check, paths):
@@ -149,6 +153,28 @@ def metadata():
         raise ValueError("Synchronized license copies differ: " + ", ".join(changed))
 
 
+# bun.lock (lockfile v2) needs bun >= 1.4.0 and the shared nixpkgs pin carries an older one; the version is .prototools'.
+BUN_VERSION = "1.4.2"
+BUN_CHECKS = {"javascript", "js-package", "js-pnpm", "js-yarn", "js-bun", "published-npm"}
+
+
+def pin_bun():
+    """In CI (BUN_PROTO_HOME set): the pinned bun from the repository's own proto home, never the shared one."""
+    home = os.environ.get("BUN_PROTO_HOME")
+    if not home:
+        return
+    Path(home).mkdir(parents=True, exist_ok=True)
+    # Jobs of one repository run at the same time: one install at a time.
+    run("flock", "-w", "900", Path(home) / "install.lock", "proto", "install", "bun", env={**os.environ, "PROTO_HOME": home})
+    for binary in Path(home).rglob("bun"):
+        if "shims" in binary.parts or not binary.is_file() or not os.access(binary, os.X_OK):
+            continue
+        if subprocess.check_output([str(binary), "--version"], text=True).strip() == BUN_VERSION:
+            os.environ["PATH"] = f"{binary.parent}{os.pathsep}{os.environ['PATH']}"
+            return
+    raise ValueError(f"Pinned bun {BUN_VERSION} is not under {home}")
+
+
 def js_install():
     run("bun", "install", "--frozen-lockfile", cwd=JS)
 
@@ -175,6 +201,9 @@ def pack_check(manager, tarball):
             "yarn": ["npx", "--yes", "yarn@1.22.22", "add", "--ignore-scripts", "./package.tgz"],
             "bun": ["bun", "add", "--ignore-scripts", "./package.tgz"],
         }
+        if manager == "yarn" and os.environ.get("YARN_CACHE_FOLDER"):
+            # Jobs of one repository run at the same time and yarn 1 does not lock its cache itself.
+            commands["yarn"] += ["--mutex", "file:" + str(Path(os.environ["YARN_CACHE_FOLDER"]) / ".mutex")]
         run(*commands[manager], cwd=consumer)
         installed = consumer / "node_modules" / "@corbet-labs" / NAME
         published = json.loads((installed / "package.json").read_text())
@@ -462,6 +491,8 @@ if __name__ == "__main__":
     parser.add_argument("check", choices=CHECKS)
     arguments = parser.parse_args()
     started = time.monotonic()
+    if arguments.check in BUN_CHECKS:
+        pin_bun()
     for command in TOOLS.get(arguments.check, []):
         run(*command)
     if arguments.check in {"metadata", "javascript", "js-package", "jsr-package", "js-pnpm", "js-yarn", "js-bun", "python-package", "typst-package"}:

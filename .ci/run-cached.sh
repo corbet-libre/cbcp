@@ -10,7 +10,6 @@ if [ "$CHECKS" != "verify,published-npm,published-jsr,published-python" ]; then
   echo "CHECKS must be exactly 'verify,published-npm,published-jsr,published-python', got: $CHECKS" >&2
   exit 2
 fi
-test -f Cargo.lock || { echo 'Cargo.lock must be present (committed snapshot)' >&2; exit 2; }
 cache_root=${CI_CACHE_ROOT:-${CARGO_HOME:-}}
 [[ $cache_root = /* ]] || { echo 'An absolute persistent CI_CACHE_ROOT or CARGO_HOME is required' >&2; exit 2; }
 namespace=$(printf '%s' "$CI_REPOSITORY_URL" | sha256sum | cut -c1-24)
@@ -43,17 +42,9 @@ export CARGO_NET_GIT_FETCH_WITH_CLI=true
 # (text max v1 per oven-sh/bun source). Exact 1.4.2 from .prototools pin: repo
 # era (bun-types ^1.4.2) + latest 1.4.x stable per oven-sh/bun releases
 # 2026-09-05; v2 reader proven in bun source. Frozen lock untouched.
-# Per-repo scoped proto install: shared PROTO_HOME is never mutated under the
-# Rust shared lock — install lands in $state (this job already holds the
-# per-repo fd 9 state lock exclusively), the actual binary is resolved from
-# that scoped home and its bin dir exported locally.
+# This repository's own proto home for the pinned bun: .ci/check.py installs it there, in the checks that use bun.
 export BUN_PROTO_HOME="$state/bun-proto"
 mkdir -p "$BUN_PROTO_HOME"
-PROTO_HOME="$BUN_PROTO_HOME" proto install bun
-BUN_BIN="$(find "$BUN_PROTO_HOME" -name bun -type f -not -path '*/shims/*' | head -n 1)"
-test -n "$BUN_BIN" && test -x "$BUN_BIN" || { echo "pinned bun binary not resolvable under $BUN_PROTO_HOME" >&2; exit 2; }
-test "$("$BUN_BIN" --version)" = "1.4.2" || { echo "bun drifted: $("$BUN_BIN" --version), want 1.4.2" >&2; exit 2; }
-export PATH="$(dirname "$BUN_BIN"):$PATH"
 # Shared-first toolchain lock: jobs share a provisioned toolchain and take
 # exclusive only to provision missing pieces. Same lock file, so old
 # whole-job-exclusive runners interoperate (they just serialize).
