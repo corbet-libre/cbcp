@@ -2,7 +2,7 @@
   "schema": 1,
   "generator": "ccid render v1",
   "tool_revision": "",
-  "manifest_sha256": "94fce2bd3e82e6739b4b59704ab46a092aa08b02ced9f83b460afae2eaba9cde",
+  "manifest_sha256": "21e361c9b0f281f895b26fc57c6036be9dae639e1d644b164f5d087334b495da",
   "jobs": {
     "verify": {
       "job": "verify",
@@ -11,15 +11,18 @@
         "verify",
         "published-npm",
         "published-jsr",
-        "published-python"
+        "published-python",
+        "portable-paths"
       ],
       "workflow": "ci",
       "command": [
-        "bash",
-        ".ci/run-cached.sh"
+        "ccid:run-declared-checks"
       ],
+      "environment": {
+        "UV_PYTHON": "python3",
+        "UV_PYTHON_DOWNLOADS": "never"
+      },
       "runs_on": "linux",
-      "fold_portable_paths": "report",
       "archive_inputs": true
     }
   }
